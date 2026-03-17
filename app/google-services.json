@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "101928108849",
+    "project_id": "sija-smart-inventory-system",
+    "storage_bucket": "sija-smart-inventory-system.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:101928108849:android:ad64f9f475319919532610",
+        "android_client_info": {
+          "package_name": "com.smkn7smg.sijainventory"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBFWohwCNnU5zlE0i03U-3ZQWUqF8jhFAc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
