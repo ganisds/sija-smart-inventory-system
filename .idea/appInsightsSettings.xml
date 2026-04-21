@@ -8,10 +8,10 @@
             <InsightsFilterSettings>
               <option name="connection">
                 <ConnectionSetting>
-                  <option name="appId" value="PLACEHOLDER" />
-                  <option name="mobileSdkAppId" value="" />
-                  <option name="projectId" value="" />
-                  <option name="projectNumber" value="" />
+                  <option name="appId" value="com.smkn7smg.sijainventory" />
+                  <option name="mobileSdkAppId" value="1:101928108849:android:ad64f9f475319919532610" />
+                  <option name="projectId" value="sija-smart-inventory-system" />
+                  <option name="projectNumber" value="101928108849" />
                 </ConnectionSetting>
               </option>
               <option name="signal" value="SIGNAL_UNSPECIFIED" />

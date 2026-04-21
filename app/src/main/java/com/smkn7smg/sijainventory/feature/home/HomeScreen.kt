@@ -1,30 +1,62 @@
 package com.smkn7smg.sijainventory.feature.home
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-
-// ─── Data models (preview / stub) ─────────────────────────────────────────────
+import coil.compose.AsyncImage
+import com.smkn7smg.sijainventory.ui.component.DarkHeader
+import com.smkn7smg.sijainventory.ui.component.OverlappingHeaderCardWrapper
+import com.smkn7smg.sijainventory.ui.component.QuickLoanCard
+import com.smkn7smg.sijainventory.ui.theme.Black80
+import com.smkn7smg.sijainventory.ui.theme.Gray50
+import com.smkn7smg.sijainventory.ui.theme.StatusAvailable
+import com.smkn7smg.sijainventory.ui.theme.StatusBorrowed
+import com.smkn7smg.sijainventory.ui.theme.StatusOverdue
+import com.smkn7smg.sijainventory.ui.theme.StatusPending
+import com.smkn7smg.sijainventory.ui.theme.StatusPendingContainer
+import com.smkn7smg.sijainventory.ui.theme.White
 
 data class InventoryItemUi(
     val id: String,
@@ -33,6 +65,7 @@ data class InventoryItemUi(
     val stock: Int,
     val status: ItemStatusUi,
     val category: String,
+    val tags: List<String> = emptyList(),
     val imageUrl: String? = null
 )
 
@@ -43,416 +76,449 @@ enum class ItemStatusUi(val label: String) {
 }
 
 val sampleItems = listOf(
-    InventoryItemUi("1", "Laptop Asus VivoBook", "Intel Core i5, RAM 8GB, SSD 512GB", 5, ItemStatusUi.AVAILABLE, "Laptop"),
-    InventoryItemUi("2", "Raspberry Pi 4", "4GB RAM, quad-core Cortex-A72", 12, ItemStatusUi.AVAILABLE, "Mikrokontroler"),
-    InventoryItemUi("3", "Arduino Uno Rev3", "ATmega328P, 14 digital I/O pins", 0, ItemStatusUi.UNAVAILABLE, "Mikrokontroler"),
-    InventoryItemUi("4", "Kabel UTP Cat6", "Panjang 1 meter, sudah terpasang RJ45", 30, ItemStatusUi.AVAILABLE, "Kabel"),
-    InventoryItemUi("5", "Switch Cisco 24 Port", "PoE, Managed, Rack-mount", 2, ItemStatusUi.BORROWED, "Jaringan"),
+    InventoryItemUi("1", "Stripper Fiber Optik", "Alat kupas kabel fiber optik presisi tinggi", 1, ItemStatusUi.BORROWED, "Fiber Optic", listOf("Fiber Optik", "Alat")),
+    InventoryItemUi("2", "MikroTik RouterBoard RB951", "Router 5-port PoE, wireless 2.4GHz", 8, ItemStatusUi.AVAILABLE, "Networking", listOf("Networking", "Alat")),
+    InventoryItemUi("3", "Fusion Splicer Fujikura 80S", "Alat penyambung fiber optik otomatis", 12, ItemStatusUi.AVAILABLE, "Fiber Optic", listOf("Fiber Optik", "Alat")),
+    InventoryItemUi("4", "Optical Power Meter (OPM)", "Pengukur daya sinyal optik", 0, ItemStatusUi.UNAVAILABLE, "Fiber Optic", listOf("Fiber Optik", "Alat")),
+    InventoryItemUi("5", "ESP32 Development Board", "Modul WiFi+BT dual-core 240MHz", 15, ItemStatusUi.AVAILABLE, "IoT/Micro", listOf("IoT/Micro")),
 )
 
-// ─── Screen ───────────────────────────────────────────────────────────────────
+val durationOptions = listOf("45 Menit", "1 Jam 30 Menit", "2 Jam 15 Menit", "3 Jam", "Lainnya")
+val categoryList    = listOf("Semua", "Networking", "Fiber Optic", "IoT/Micro", "Tools")
 
-@OptIn(ExperimentalMaterial3Api::class)
+
 @Composable
 fun HomeScreen(
     onNotificationClick: () -> Unit = {},
+    onSearchClick: () -> Unit = {},
     onItemClick: (String) -> Unit = {},
     onBorrowClick: (String) -> Unit = {},
+    onLanjutPinjam: (InventoryItemUi, String) -> Unit = { _, _ -> },
+    onLihatDetail: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val categories = listOf("Semua") + sampleItems.map { it.category }.distinct()
     var selectedCategory by remember { mutableStateOf("Semua") }
-    var searchQuery by remember { mutableStateOf("") }
+    var selectedItem by remember { mutableStateOf<InventoryItemUi?>(null) }
+    var selectedDuration by remember { mutableStateOf("45 Menit") }
 
-    val filteredItems = remember(selectedCategory, searchQuery, uiState.items) {
-        uiState.items.filter { item ->
-            val matchCat = selectedCategory == "Semua" || item.category == selectedCategory
-            val matchSearch = searchQuery.isBlank() ||
-                    item.name.contains(searchQuery, ignoreCase = true) ||
-                    item.description.contains(searchQuery, ignoreCase = true)
-            matchCat && matchSearch
-        }
+    val availableItems = remember(uiState.items) {
+        uiState.items.filter { it.status == ItemStatusUi.AVAILABLE }
     }
 
-    Scaffold(
-        topBar = {
-            HomeTopBar(
+    val filteredItems = remember(selectedCategory, uiState.items) {
+        if (selectedCategory == "Semua") uiState.items
+        else uiState.items.filter { it.category == selectedCategory }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 32.dp)
+    ) {
+        item {
+            DarkHeader(
                 userName = uiState.userName,
-                unreadCount = uiState.unreadNotifCount,
+                userInitials = uiState.userInitials,
+                onSearchClick = onSearchClick,
                 onNotificationClick = onNotificationClick
             )
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
+        }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(bottom = 24.dp)
-        ) {
+        item {
+            QuickLoanCard(
+                selectedItem = selectedItem,
+                selectedDuration = selectedDuration,
+                onItemSelected = { selectedItem = it },
+                onDurationSelected = { selectedDuration = it },
+                onLanjutPinjam = {
+                    if (selectedItem != null) {
+                        onLanjutPinjam(selectedItem!!, selectedDuration)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .offset(y = (-20).dp),
+                availableItems = availableItems
+            )
+        }
 
-            // Search bar
+        item {
+            InfoBanner(
+                onLihatDetail = onLihatDetail,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        item {
+            Text(
+                text = "Cari Barang Praktikum",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        item {
+            CategoryChips(
+                categories = categoryList,
+                selectedCategory = selectedCategory,
+                onCategorySelected = { selectedCategory = it }
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        if (uiState.isLoading) {
             item {
-                SearchBar(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                )
-            }
-
-            // Info widgets
-            item {
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    InfoWidget(
-                        modifier = Modifier.weight(1f),
-                        label = "Total Pinjam",
-                        value = uiState.totalBorrowed.toString(),
-                        subtitle = "aktif",
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    InfoWidget(
-                        modifier = Modifier.weight(1f),
-                        label = "Pending",
-                        value = uiState.pendingCount.toString(),
-                        subtitle = "menunggu konfirmasi",
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.onBackground)
+                }
+            }
+        } else if (filteredItems.isEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Barang tidak ditemukan",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Spacer(modifier = Modifier.height(20.dp))
             }
-
-            // Section header + category tabs
-            item {
-                Text(
-                    text = "List Barang",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+        } else {
+            items(filteredItems, key = { it.id }) { item ->
+                InventoryItemRow(
+                    item = item,
+                    onCardClick = { onItemClick(item.id) },
+                    onBorrowClick = { onBorrowClick(item.id) },
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
-                Spacer(modifier = Modifier.height(10.dp))
-                CategoryTabs(
-                    categories = categories,
-                    selectedCategory = selectedCategory,
-                    onCategorySelected = { selectedCategory = it }
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-            }
-
-            // Item list
-            if (uiState.isLoading) {
-                item {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(40.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
-            } else if (filteredItems.isEmpty()) {
-                item {
-                    EmptyState(modifier = Modifier.padding(40.dp))
-                }
-            } else {
-                items(filteredItems, key = { it.id }) { item ->
-                    InventoryItemCard(
-                        item = item,
-                        onCardClick = { onItemClick(item.id) },
-                        onBorrowClick = { onBorrowClick(item.id) },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp)
-                    )
-                }
             }
         }
     }
 }
 
-// ─── Top App Bar ──────────────────────────────────────────────────────────────
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HomeTopBar(
-    userName: String,
-    unreadCount: Int,
-    onNotificationClick: () -> Unit
+private fun HomeContent(
+    selectedCategory: String,
+    onCategorySelected: (String) -> Unit,
+    filteredItems: List<InventoryItemUi>,
+    isLoading: Boolean,
+    onItemClick: (String) -> Unit,
+    onBorrowClick: (String) -> Unit,
+    onLihatDetail: () -> Unit
 ) {
-    TopAppBar(
-        title = {
-            Column {
-                Text(
-                    text = "Selamat Datang,",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = userName.ifBlank { "Pengguna" },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 32.dp)
+    ) {
+        item {
+            InfoBanner(
+                onLihatDetail = onLihatDetail,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        item {
+            Text(
+                text = "Cari Barang Praktikum",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(horizontal = 16.dp)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        item {
+            CategoryChips(
+                categories = categoryList,
+                selectedCategory = selectedCategory,
+                onCategorySelected = onCategorySelected
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
+        // Loading state
+        if (isLoading) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.onBackground)
+                }
             }
-        },
-        actions = {
-            BadgedBox(
-                badge = {
-                    if (unreadCount > 0) {
-                        Badge {
-                            Text(
-                                text = if (unreadCount > 99) "99+" else unreadCount.toString()
-                            )
-                        }
-                    }
-                },
-                modifier = Modifier.padding(end = 8.dp)
-            ) {
-                IconButton(onClick = onNotificationClick) {
-                    Icon(
-                        imageVector = Icons.Filled.Notifications,
-                        contentDescription = "Notifikasi",
-                        tint = MaterialTheme.colorScheme.onSurface
+        }
+        // Empty state
+        else if (filteredItems.isEmpty()) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 48.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Barang tidak ditemukan",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    )
-}
-
-// ─── Search Bar ───────────────────────────────────────────────────────────────
-
-@Composable
-private fun SearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        modifier = modifier.fillMaxWidth(),
-        placeholder = {
-            Text(
-                "Cari barang...",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
-        leadingIcon = {
-            Icon(
-                Icons.Outlined.Search,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
-        trailingIcon = if (query.isNotBlank()) {
-            {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Hapus pencarian")
-                }
+        }
+        // Items list
+        else {
+            items(filteredItems, key = { it.id }) { item ->
+                InventoryItemRow(
+                    item = item,
+                    onCardClick = { onItemClick(item.id) },
+                    onBorrowClick = { onBorrowClick(item.id) },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant
+                )
             }
-        } else null,
-        singleLine = true,
-        shape = RoundedCornerShape(14.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-            focusedBorderColor = MaterialTheme.colorScheme.primary
-        )
-    )
+        }
+    }
 }
 
-// ─── Info Widget ──────────────────────────────────────────────────────────────
-
 @Composable
-private fun InfoWidget(
-    label: String,
-    value: String,
-    subtitle: String,
-    containerColor: Color,
-    contentColor: Color,
+private fun InfoBanner(
+    onLihatDetail: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = containerColor
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = StatusPendingContainer
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = contentColor.copy(alpha = 0.75f)
+            Icon(
+                imageVector = Icons.Outlined.Info,
+                contentDescription = null,
+                tint = StatusPending,
+                modifier = Modifier.size(20.dp)
             )
-            Text(
-                text = value,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = contentColor
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = contentColor.copy(alpha = 0.6f)
-            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Yuk, baca dulu ketentuan biar praktik kamu makin lancar!",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    lineHeight = 20.sp
+                )
+
+                Box(
+                    modifier = Modifier
+                        .padding(top = 4.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onLihatDetail
+                        )
+                ) {
+                    Text(
+                        text = "Lihat Detail →",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = StatusPending
+                    )
+                }
+            }
         }
     }
 }
 
-// ─── Category Tabs ────────────────────────────────────────────────────────────
-
 @Composable
-private fun CategoryTabs(
+private fun CategoryChips(
     categories: List<String>,
     selectedCategory: String,
     onCategorySelected: (String) -> Unit
 ) {
-    ScrollableTabRow(
-        selectedTabIndex = categories.indexOf(selectedCategory).coerceAtLeast(0),
-        edgePadding = 16.dp,
-        divider = {},
-        indicator = {} // Custom indicator handled by FilterChip
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        categories.forEach { cat ->
+        items(categories) { cat ->
             val isSelected = cat == selectedCategory
-            Tab(
-                selected = isSelected,
+            Surface(
                 onClick = { onCategorySelected(cat) },
-                text = null,
-                icon = {
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onCategorySelected(cat) },
-                        label = {
-                            Text(
-                                text = cat,
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        },
-                        shape = RoundedCornerShape(20.dp)
-                    )
-                }
-            )
+                shape = RoundedCornerShape(100.dp),
+                color = if (isSelected) Black80 else MaterialTheme.colorScheme.surface,
+                border = if (!isSelected)
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                else null
+            ) {
+                Text(
+                    text = cat,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isSelected) White else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                )
+            }
         }
     }
 }
 
-// ─── Inventory Item Card ──────────────────────────────────────────────────────
-
 @Composable
-fun InventoryItemCard(
+fun InventoryItemRow(
     item: InventoryItemUi,
     onCardClick: () -> Unit,
     onBorrowClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val statusColor = when (item.status) {
-        ItemStatusUi.AVAILABLE -> MaterialTheme.colorScheme.primary
-        ItemStatusUi.BORROWED -> MaterialTheme.colorScheme.tertiary
-        ItemStatusUi.UNAVAILABLE -> MaterialTheme.colorScheme.error
+        ItemStatusUi.AVAILABLE   -> StatusAvailable
+        ItemStatusUi.BORROWED    -> StatusBorrowed
+        ItemStatusUi.UNAVAILABLE -> StatusOverdue
     }
-    val statusContainerColor = when (item.status) {
-        ItemStatusUi.AVAILABLE -> MaterialTheme.colorScheme.primaryContainer
-        ItemStatusUi.BORROWED -> MaterialTheme.colorScheme.tertiaryContainer
-        ItemStatusUi.UNAVAILABLE -> MaterialTheme.colorScheme.errorContainer
-    }
+    val isBorrowable = item.status == ItemStatusUi.AVAILABLE
 
-    Card(
-        onClick = onCardClick,
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable { onCardClick() }
+            .padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Surface(
+            modifier = Modifier.size(64.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
-            // Photo placeholder
-            Surface(
-                modifier = Modifier.size(72.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
+            if (item.imageUrl != null) {
+                AsyncImage(
+                    model = item.imageUrl,
+                    contentDescription = item.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        Icons.Outlined.Inventory2,
+                        imageVector = Icons.Outlined.Inventory2,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(28.dp)
+                        tint = Gray50,
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             }
+        }
 
-            // Content
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    // Status badge
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = statusContainerColor
-                    ) {
-                        Text(
-                            text = item.status.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = statusColor,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
+                Text(
+                    text = item.status.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = statusColor
+                )
+                Text(
+                    text = "·",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline
+                )
+                Text(
+                    text = "${item.stock} Tersedia",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            if (item.tags.isNotEmpty()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item.tags.forEach { tag ->
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Text(
+                                text = tag,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                            )
+                        }
                     }
                 }
-                Text(
-                    text = item.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (item.stock > 1) {
-                    Text(
-                        text = "${item.stock} Tersedia",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
             }
+        }
 
-            // Pinjam button
-            FilledTonalButton(
+        if (item.status == ItemStatusUi.BORROWED) {
+            OutlinedButton(
+                onClick = onCardClick,
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                modifier = Modifier.height(36.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Text(
+                    text = "Lihat",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        } else {
+            Button(
                 onClick = onBorrowClick,
-                enabled = item.status == ItemStatusUi.AVAILABLE,
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+                enabled = isBorrowable,
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                modifier = Modifier.height(36.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Black80,
+                    contentColor   = White,
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    disabledContentColor   = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             ) {
                 Text(
                     text = "Pinjam",
@@ -461,33 +527,5 @@ fun InventoryItemCard(
                 )
             }
         }
-    }
-}
-
-// ─── Empty State ──────────────────────────────────────────────────────────────
-
-@Composable
-private fun EmptyState(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Icon(
-            Icons.Outlined.SearchOff,
-            contentDescription = null,
-            modifier = Modifier.size(48.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = "Barang tidak ditemukan",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = "Coba kata kunci atau kategori lain",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.outline
-        )
     }
 }

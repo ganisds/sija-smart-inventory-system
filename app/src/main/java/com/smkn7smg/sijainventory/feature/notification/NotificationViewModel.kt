@@ -3,7 +3,10 @@ package com.smkn7smg.sijainventory.feature.notification
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -11,16 +14,10 @@ data class NotificationUiState(
     val notifications: List<NotificationUi> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null
-) {
-    val loanCount: Int get() = notifications.count {
-        it.type == NotifType.LOAN || it.type == NotifType.APPROVAL || it.type == NotifType.RETURN
-    }
-    val unreadCount: Int get() = notifications.count { !it.isRead }
-}
+)
 
 @HiltViewModel
 class NotificationViewModel @Inject constructor(
-    // private val getNotificationsUseCase: GetNotificationsUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(NotificationUiState())
